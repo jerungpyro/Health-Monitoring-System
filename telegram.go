@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -32,6 +34,18 @@ func NewNotifier(token, chatID string) *Notifier {
 type sendMessageRequest struct {
 	ChatID string `json:"chat_id"`
 	Text   string `json:"text"`
+}
+
+type sendMessageResponse struct {
+	OK          bool   `json:"ok"`
+	Description string `json:"description"`
+}
+
+func redactToken(err error, token string) error {
+	if err == nil {
+		return nil
+	}
+	return errors.New(strings.ReplaceAll(err.Error(), token, "REDACTED"))
 }
 
 func (n *Notifier) Send(ctx context.Context, text string) error {
@@ -64,18 +78,26 @@ func (n *Notifier) attempt(ctx context.Context, url, text string) error {
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
 	if err != nil {
-		return fmt.Errorf("build request: %w", err)
+		return fmt.Errorf("build request: %w", redactToken(err, n.token))
 	}
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := n.client.Do(req)
 	if err != nil {
-		return err
+		return redactToken(err, n.token)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("telegram API returned status %d", resp.StatusCode)
+	}
+
+	var result sendMessageResponse
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return fmt.Errorf("decode response: %w", err)
+	}
+	if !result.OK {
+		return fmt.Errorf("telegram API error: %s", result.Description)
 	}
 	return nil
 }

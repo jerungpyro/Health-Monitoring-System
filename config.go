@@ -43,6 +43,9 @@ func LoadConfig() (Config, error) {
 		if err != nil {
 			return Config{}, fmt.Errorf("invalid POLL_INTERVAL %q: %w", v, err)
 		}
+		if d <= 0 {
+			return Config{}, fmt.Errorf("invalid POLL_INTERVAL %q: must be positive", v)
+		}
 		cfg.PollInterval = d
 	}
 
@@ -58,6 +61,9 @@ func LoadConfig() (Config, error) {
 		d, err := time.ParseDuration(v)
 		if err != nil {
 			return Config{}, fmt.Errorf("invalid HTTP_TIMEOUT %q: %w", v, err)
+		}
+		if d <= 0 {
+			return Config{}, fmt.Errorf("invalid HTTP_TIMEOUT %q: must be positive", v)
 		}
 		cfg.HTTPTimeout = d
 	}

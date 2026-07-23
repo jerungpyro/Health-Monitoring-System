@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -16,6 +17,7 @@ func TestNotifier_SendsExpectedPayload(t *testing.T) {
 		gotPath = r.URL.Path
 		json.NewDecoder(r.Body).Decode(&gotBody)
 		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"ok":true}`))
 	}))
 	defer server.Close()
 
@@ -43,6 +45,7 @@ func TestNotifier_RetriesThenSucceeds(t *testing.T) {
 			return
 		}
 		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"ok":true}`))
 	}))
 	defer server.Close()
 
@@ -78,5 +81,40 @@ func TestNotifier_GivesUpAfterMaxAttempts(t *testing.T) {
 	}
 	if attempts != 3 {
 		t.Errorf("expected 3 attempts, got %d", attempts)
+	}
+}
+
+func TestNotifier_TransportErrorDoesNotLeakToken(t *testing.T) {
+	const token = "SECRETTOKEN123"
+	n := NewNotifier(token, "12345")
+	n.apiBase = "http://127.0.0.1:1"
+	n.maxAttempts = 1
+
+	err := n.Send(context.Background(), "hello")
+	if err == nil {
+		t.Fatal("expected error for unreachable address")
+	}
+	if strings.Contains(err.Error(), token) {
+		t.Errorf("error leaked bot token: %v", err)
+	}
+}
+
+func TestNotifier_LogicalAPIError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"ok":false,"description":"Bad Request: chat not found"}`))
+	}))
+	defer server.Close()
+
+	n := NewNotifier("TESTTOKEN", "12345")
+	n.apiBase = server.URL
+	n.maxAttempts = 1
+
+	err := n.Send(context.Background(), "hello")
+	if err == nil {
+		t.Fatal("expected error for logical API failure")
+	}
+	if !strings.Contains(err.Error(), "chat not found") {
+		t.Errorf("expected error to contain description, got: %v", err)
 	}
 }

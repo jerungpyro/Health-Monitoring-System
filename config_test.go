@@ -98,3 +98,25 @@ func TestLoadConfig_InvalidFailureThreshold(t *testing.T) {
 		t.Fatal("expected error for non-positive FAILURE_THRESHOLD")
 	}
 }
+
+func TestLoadConfig_NonPositivePollInterval(t *testing.T) {
+	t.Setenv("TELEGRAM_BOT_TOKEN", "abc")
+	t.Setenv("TELEGRAM_CHAT_ID", "123")
+	t.Setenv("POLL_INTERVAL", "0s")
+
+	_, err := LoadConfig()
+	if err == nil {
+		t.Fatal("expected error for non-positive POLL_INTERVAL")
+	}
+}
+
+func TestLoadConfig_NonPositiveHTTPTimeout(t *testing.T) {
+	t.Setenv("TELEGRAM_BOT_TOKEN", "abc")
+	t.Setenv("TELEGRAM_CHAT_ID", "123")
+	t.Setenv("HTTP_TIMEOUT", "-1s")
+
+	_, err := LoadConfig()
+	if err == nil {
+		t.Fatal("expected error for non-positive HTTP_TIMEOUT")
+	}
+}
