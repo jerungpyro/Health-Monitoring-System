@@ -1,0 +1,4 @@
+/kowaja-healthcheck-agent
+/kowaja-healthcheck-agent.exe
+*.test
+*.out
