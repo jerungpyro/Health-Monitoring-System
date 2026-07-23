@@ -1,0 +1,16 @@
+[Unit]
+Description=KOWAJA Health-Check Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/kowaja-healthcheck-agent/env
+ExecStart=/usr/local/bin/kowaja-healthcheck-agent
+Restart=always
+RestartSec=15
+User=nobody
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
